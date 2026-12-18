@@ -84,10 +84,12 @@ export function generateRaceScript(
   finishTimes[winnerIndex] = duration;
   losers.forEach((racerIdx, rank) => {
     if (rank === 0) {
-      // 2着: 0.06〜0.45秒差。0.18秒未満なら写真判定になる
-      finishTimes[racerIdx] = duration + 0.06 + rand() * 0.39;
+      // 2着: 必ず僅差のデッドヒート(30秒レースで0.03〜0.09秒差。常に写真判定になる)。
+      // 着差はレース時間に比例させ、どの長さでも同じ距離差になるようにする
+      finishTimes[racerIdx] = duration * (1 + 0.001 + rand() * 0.002);
     } else if (rank === 1) {
-      finishTimes[racerIdx] = duration + 0.5 + rand() * 0.5;
+      // 3着も2着のすぐ後ろに食らいつく
+      finishTimes[racerIdx] = finishTimes[losers[0]] + duration * (0.0013 + rand() * 0.002);
     } else {
       // 3着以降は最大でも勝者の +10% に収める(画面外に取り残されないように)
       const spread = (rank - 1) / Math.max(1, losers.length - 2);
@@ -95,24 +97,80 @@ export function generateRaceScript(
     }
   });
 
-  const photoFinish = Math.min(...losers.map((i) => finishTimes[i])) - duration < 0.18;
+  const photoFinish = Math.min(...losers.map((i) => finishTimes[i])) - duration < duration * 0.006;
 
   // 道中の揺らぎ: 中盤で大きく、スタートとゴールでゼロになる時間シフト。
   // 振幅×角速度 < 1 を保つことで進捗の単調増加(後退しない)を保証する
-  const racers: RacerScript[] = names.map((_, i) => {
+  const waves = names.map((_, i) => {
     const T = finishTimes[i];
     const cycles = 1.5 + rand() * 1.0; // レース中の波の回数
     const omega = (Math.PI * 2 * cycles) / T;
-    const amp = (0.55 / omega) * (0.5 + rand() * 0.5);
-    const phase = rand() * Math.PI * 2;
-    const progressAt = (t: number): number => {
-      const x = Math.min(1, Math.max(0, t / T));
-      const env = 4 * x * (1 - x); // 両端0・中央1
-      const shifted = t + amp * Math.sin(omega * t + phase) * env;
-      return Math.min(1, Math.max(0, shifted / T));
+    return {
+      T,
+      omega,
+      amp: (0.55 / omega) * (0.5 + rand() * 0.5),
+      phase: rand() * Math.PI * 2,
     };
-    return { finishTime: T, progressAt };
   });
+
+  // 最後は必ずデッドヒート: 上位3頭(当選者と僅差の2頭)にだけ、ゴール前の
+  // 追い比べの揺らぎを足す。ゴールの瞬間にはゼロに戻るので着順は変わらない。
+  // 上の揺らぎと合わせても進捗が後退しないよう、振幅は小さく抑える
+  const contenders = [winnerIndex, ...losers.slice(0, 2)];
+  const LATE_START = 0.65;
+  interface LateWave {
+    amp: number;
+    omega: number;
+    phase: number;
+  }
+  const buildRacers = (late: Map<number, LateWave>): RacerScript[] =>
+    waves.map(({ T, omega, amp, phase }, i) => {
+      const lw = late.get(i);
+      const progressAt = (t: number): number => {
+        const x = Math.min(1, Math.max(0, t / T));
+        let env = 4 * x * (1 - x); // 両端0・中央1
+        const lateU = (x - LATE_START) / (1 - LATE_START);
+        // 上位3頭は終盤に道中の揺らぎを収め、ゴール前の追い比べだけで順位が動くようにする
+        if (lw && lateU > 0) env *= Math.cos((Math.PI / 2) * lateU) ** 2;
+        let shifted = t + amp * Math.sin(omega * t + phase) * env;
+        if (lw && lateU > 0) {
+          shifted += lw.amp * Math.sin(lw.omega * t + lw.phase) * Math.sin(Math.PI * lateU);
+        }
+        return Math.min(1, Math.max(0, shifted / T));
+      };
+      return { finishTime: T, progressAt };
+    });
+
+  // ゴール前の終盤で上位3頭の先頭が必ず入れ替わる(=本当に追い比べに見える)ことを保証する
+  const lateLeadChanges = (rs: RacerScript[]): number => {
+    let changes = 0;
+    let prev = -1;
+    for (let k = 0; k <= 40; k++) {
+      const t = duration * (0.75 + 0.24 * (k / 40));
+      let best = contenders[0];
+      for (const c of contenders) {
+        if (rs[c].progressAt(t) > rs[best].progressAt(t)) best = c;
+      }
+      if (prev !== -1 && best !== prev) changes++;
+      prev = best;
+    }
+    return changes;
+  };
+
+  let racers = buildRacers(new Map());
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const late = new Map<number, LateWave>();
+    for (const c of contenders) {
+      const T = finishTimes[c];
+      late.set(c, {
+        amp: T * (0.0035 + rand() * 0.0025),
+        omega: (Math.PI * 2 * (2 + rand())) / ((1 - LATE_START) * T),
+        phase: rand() * Math.PI * 2,
+      });
+    }
+    racers = buildRacers(late);
+    if (lateLeadChanges(racers) >= 1) break;
+  }
 
   const leaderAt = (t: number): number => {
     let best = 0;

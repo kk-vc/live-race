@@ -11,7 +11,7 @@ export interface SavedState {
 
 const DEFAULTS: SavedState = {
   rosterText: '',
-  duration: 45,
+  duration: 30,
   volume: 70,
   muted: false,
   narration: false,

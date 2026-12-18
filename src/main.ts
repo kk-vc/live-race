@@ -52,7 +52,7 @@ function validate(): void {
 
 function getDuration(): number {
   const checked = document.querySelector<HTMLInputElement>('input[name="duration"]:checked');
-  return Number(checked?.value ?? 45);
+  return Number(checked?.value ?? 30);
 }
 
 // ---------- レース進行 ----------
