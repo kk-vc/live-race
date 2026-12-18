@@ -82,7 +82,7 @@ function trackPointAt(s: number): TrackPos {
   return loopPointAt(cs - LEAD_IN);
 }
 
-type Phase = 'intro' | 'race' | 'photo' | 'announce' | 'done';
+type Phase = 'intro' | 'race' | 'announce' | 'done';
 
 const INTRO_SEC = 3.4;
 const SLOWMO_WINDOW = 1.1;
@@ -156,12 +156,6 @@ class KeibaOvalRace {
       audio.startBgm('keiba');
       audio.ambientStart('gallop');
     }
-    if (p === 'photo') {
-      audio.ambientStop();
-      audio.stopBgm();
-      this.telop('写真判定中・・・');
-      audio.drumroll(2.6);
-    }
     if (p === 'announce') {
       audio.ambientStop();
       audio.stopBgm();
@@ -212,16 +206,9 @@ class KeibaOvalRace {
           }
         }
 
-        if (this.raceClock >= script.duration + 0.8) {
-          this.setPhase(script.photoFinish ? 'photo' : 'announce');
-        }
+        if (this.raceClock >= script.duration + 0.8) this.setPhase('announce');
         break;
       }
-
-      case 'photo':
-        this.raceClock += dt * 0.3;
-        if (this.phaseClock >= 2.8) this.setPhase('announce');
-        break;
 
       case 'announce':
         this.raceClock += dt * 0.3;
@@ -257,7 +244,6 @@ class KeibaOvalRace {
 
     this.drawWorld(g);
     if (this.phase === 'intro') drawEntryList(g, this.c.names, '出 走 表');
-    if (this.phase === 'photo') this.drawPhotoFlash(g);
   }
 
   private drawWorld(g: CanvasRenderingContext2D): void {
@@ -493,14 +479,6 @@ class KeibaOvalRace {
       g.fillStyle = rank === 0 ? '#ffd54a' : '#fff';
       g.fillText(`${rank + 1}位 ${this.c.names[idx]}`, 26, y + 3);
     });
-  }
-
-  private drawPhotoFlash(g: CanvasRenderingContext2D): void {
-    const a = Math.max(0, 0.85 - this.phaseClock * 1.5);
-    if (a > 0) {
-      g.fillStyle = `rgba(255,255,255,${a})`;
-      g.fillRect(0, 0, VW, VH);
-    }
   }
 }
 

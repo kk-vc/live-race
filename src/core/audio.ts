@@ -160,16 +160,6 @@ export class AudioEngine {
     }
   }
 
-  /** 写真判定などのドラムロール */
-  drumroll(dur: number): void {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    const interval = 0.045;
-    for (let i = 0; i < dur / interval; i++) {
-      this.noise(t + i * interval, 0.04, 300, 0.12);
-    }
-  }
-
   /** 勝利ジングル */
   goalFanfare(): void {
     if (!this.ready) return;

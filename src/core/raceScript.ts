@@ -18,7 +18,6 @@ export interface RaceScript {
   winnerIndex: number;
   /** 勝者がゴールする時刻(秒) */
   duration: number;
-  photoFinish: boolean;
   racers: RacerScript[];
   events: RaceEvent[];
 }
@@ -73,7 +72,7 @@ export function generateRaceScript(
 ): RaceScript {
   const n = names.length;
 
-  // ゴール時刻: 勝者=duration、2着は僅差(写真判定の可能性あり)、以降は徐々に離す
+  // ゴール時刻: 勝者=duration、2着・3着は必ず僅差、以降は徐々に離す
   const finishTimes = new Array<number>(n);
   const losers = names.map((_, i) => i).filter((i) => i !== winnerIndex);
   // 道中をシャッフルして着順をランダム化
@@ -84,7 +83,7 @@ export function generateRaceScript(
   finishTimes[winnerIndex] = duration;
   losers.forEach((racerIdx, rank) => {
     if (rank === 0) {
-      // 2着: 必ず僅差のデッドヒート(30秒レースで0.03〜0.09秒差。常に写真判定になる)。
+      // 2着: 必ず僅差のデッドヒート(30秒レースで0.03〜0.09秒差)。
       // 着差はレース時間に比例させ、どの長さでも同じ距離差になるようにする
       finishTimes[racerIdx] = duration * (1 + 0.001 + rand() * 0.002);
     } else if (rank === 1) {
@@ -96,8 +95,6 @@ export function generateRaceScript(
       finishTimes[racerIdx] = duration + 1.0 + spread * duration * 0.09 + rand() * 0.4;
     }
   });
-
-  const photoFinish = Math.min(...losers.map((i) => finishTimes[i])) - duration < duration * 0.006;
 
   // 道中の揺らぎ: 中盤で大きく、スタートとゴールでゼロになる時間シフト。
   // 振幅×角速度 < 1 を保つことで進捗の単調増加(後退しない)を保証する
@@ -198,5 +195,5 @@ export function generateRaceScript(
   events.push({ time: duration * cornerAt, text: pick(flavor.corner), sfx: 'bell' });
   events.push({ time: duration * 0.92, text: pick(flavor.closing), sfx: 'crowd' });
 
-  return { winnerIndex, duration, photoFinish, racers, events };
+  return { winnerIndex, duration, racers, events };
 }
