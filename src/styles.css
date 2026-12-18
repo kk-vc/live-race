@@ -75,7 +75,6 @@ body {
   margin-bottom: 10px;
   color: var(--accent);
 }
-.panel h2 + .theme-list,
 .panel .duration-list {
   margin-bottom: 18px;
 }
@@ -117,43 +116,6 @@ body {
   font-size: 12px;
   margin-top: 10px;
   line-height: 1.6;
-}
-
-.theme-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.theme-card {
-  background: #161926;
-  border: 2px solid #3a4055;
-  border-radius: 10px;
-  padding: 14px 10px;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 0.15s, transform 0.1s;
-  font-size: 14px;
-}
-.theme-card .theme-icon {
-  font-size: 28px;
-  display: block;
-  margin-bottom: 6px;
-}
-.theme-card:hover:not(.disabled) {
-  transform: translateY(-2px);
-}
-.theme-card.selected {
-  border-color: var(--accent);
-  background: #2c2614;
-}
-.theme-card.disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.theme-card .coming-soon {
-  display: block;
-  font-size: 11px;
-  color: var(--text-dim);
 }
 
 .duration-list {

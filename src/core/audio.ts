@@ -2,10 +2,10 @@
  * 音響エンジン。
  * 効果音はすべてWeb Audio APIで合成する(音源ファイル不要)。
  * BGMは public/bgm/<テーマID>.mp3 があればそれを再生し、
- * 無ければテーマ別のチップチューン風自動生成ループにフォールバックする。
+ * 無ければチップチューン風の自動生成ループにフォールバックする。
  */
 
-export type AmbientKind = 'gallop' | 'engine' | 'water' | 'steps';
+export type AmbientKind = 'gallop';
 
 interface ChiptunePattern {
   bpm: number;
@@ -26,61 +26,6 @@ const CHIPTUNE: Record<string, ChiptunePattern> = {
       50, null, 50, null, 57, null, 50, null, 55, null, 55, null, 48, null, 48, null,
     ],
   },
-  car: {
-    bpm: 168,
-    lead: [
-      64, null, 64, 67, null, 67, 71, null, 71, null, 69, 67, 64, null, 62, null,
-      64, null, 64, 67, null, 67, 71, null, 74, 72, 71, 69, 67, null, 64, null,
-    ],
-    bass: [
-      40, 40, null, 40, 40, null, 40, null, 43, 43, null, 43, 43, null, 43, null,
-      45, 45, null, 45, 45, null, 45, null, 47, 47, null, 47, 43, null, 40, null,
-    ],
-  },
-  duck: {
-    bpm: 116,
-    lead: [
-      72, null, null, 76, null, null, 79, null, 76, null, 72, null, 74, null, 71, null,
-      72, null, null, 76, null, null, 81, null, 79, null, 76, null, 72, null, null, null,
-    ],
-    bass: [
-      48, null, 52, null, 55, null, 52, null, 53, null, 57, null, 55, null, 52, null,
-      48, null, 52, null, 55, null, 52, null, 43, null, 47, null, 48, null, null, null,
-    ],
-  },
-  marathon: {
-    bpm: 144,
-    lead: [
-      65, null, 69, null, 72, null, 69, null, 65, null, 69, null, 74, 72, 69, null,
-      67, null, 70, null, 74, null, 70, null, 72, null, 69, null, 65, null, null, null,
-    ],
-    bass: [
-      41, null, 41, null, 48, null, 41, null, 46, null, 46, null, 53, null, 46, null,
-      43, null, 43, null, 50, null, 43, null, 48, null, 48, null, 41, null, 41, null,
-    ],
-  },
-  golf: {
-    bpm: 100,
-    lead: [
-      67, null, null, null, 72, null, null, null, 71, null, 67, null, 64, null, null, null,
-      65, null, null, null, 69, null, null, null, 67, null, 64, null, 60, null, null, null,
-    ],
-    bass: [
-      48, null, null, 52, null, null, 55, null, 48, null, null, 52, null, null, 55, null,
-      45, null, null, 48, null, null, 53, null, 43, null, null, 47, null, null, 48, null,
-    ],
-  },
-  roulette: {
-    bpm: 116,
-    lead: [
-      69, null, 72, null, 76, null, 75, 76, 72, null, 69, null, null, null, null, null,
-      68, null, 71, null, 74, null, 73, 74, 71, null, 68, null, null, null, null, null,
-    ],
-    bass: [
-      45, null, null, 48, null, null, 52, null, 45, null, null, 48, null, null, 52, null,
-      44, null, null, 47, null, null, 51, null, 40, null, null, 43, null, null, 47, null,
-    ],
-  },
 };
 
 export class AudioEngine {
@@ -95,8 +40,6 @@ export class AudioEngine {
   private bgmStep = 0;
   private bgmNextTime = 0;
   private ambientTimer: number | null = null;
-  private ambientNodes: AudioNode[] = [];
-  private lastTickAt = 0;
 
   /** ユーザー操作を起点に呼ぶ(ブラウザの自動再生制限の解除) */
   unlock(): void {
@@ -227,50 +170,6 @@ export class AudioEngine {
     }
   }
 
-  /** ルーレットの玉がポケットを通過するカチ音(連打防止つき) */
-  tick(): void {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    if (t - this.lastTickAt < 0.025) return;
-    this.lastTickAt = t;
-    this.tone(2400, t, 0.025, 'square', 0.09);
-    this.noise(t, 0.02, 4000, 0.06);
-  }
-
-  /** ゴルフのスイング(ヒュッ+カキーン) */
-  swing(): void {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    this.noise(t, 0.12, 2500, 0.12); // 素振りの風切り
-    this.tone(2093, t + 0.13, 0.25, 'square', 0.16); // インパクト
-    this.tone(3136, t + 0.13, 0.18, 'square', 0.1);
-    this.noise(t + 0.13, 0.05, 5000, 0.1);
-  }
-
-  /** ボールが芝に落ちるバウンド音 */
-  bounce(): void {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    this.noise(t, 0.06, 250, 0.1);
-  }
-
-  /** カップイン(カコン!) */
-  cupIn(): void {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    this.tone(520, t, 0.07, 'square', 0.18);
-    this.tone(330, t + 0.08, 0.18, 'square', 0.16);
-    this.noise(t + 0.08, 0.1, 400, 0.1);
-  }
-
-  /** 当選ベル(チーン) */
-  ding(): void {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    this.tone(1318.5, t, 0.7, 'triangle', 0.2);
-    this.tone(1760, t + 0.02, 0.9, 'triangle', 0.14);
-  }
-
   /** 勝利ジングル */
   goalFanfare(): void {
     if (!this.ready) return;
@@ -293,15 +192,9 @@ export class AudioEngine {
   ambientStart(kind: AmbientKind): void {
     this.ambientStop();
     if (!this.ready) return;
-    if (kind === 'engine') {
-      this.startEngineDrone();
-      return;
-    }
-    // パターン系(蹄・水しぶき・足音)はスケジューラで回す
-    const pattern: Record<Exclude<AmbientKind, 'engine'>, { beat: number; hits: number[]; freq: number; gain: number; dur: number }> = {
+    // パターン系(蹄の音など)はスケジューラで回す
+    const pattern: Record<AmbientKind, { beat: number; hits: number[]; freq: number; gain: number; dur: number }> = {
       gallop: { beat: 0.42, hits: [0, 0.09, 0.18], freq: 180, gain: 0.08, dur: 0.05 },
-      water: { beat: 0.5, hits: [0, 0.25], freq: 1100, gain: 0.05, dur: 0.18 },
-      steps: { beat: 0.28, hits: [0, 0.14], freq: 500, gain: 0.06, dur: 0.04 },
     };
     const p = pattern[kind];
     let next = this.ctx!.currentTime + 0.1;
@@ -316,38 +209,11 @@ export class AudioEngine {
     this.ambientTimer = window.setInterval(schedule, 200);
   }
 
-  /** エンジン音: のこぎり波ドローン+ピッチ揺らぎ */
-  private startEngineDrone(): void {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = 85;
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.7;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 18;
-    lfo.connect(lfoGain).connect(osc.frequency);
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    const g = ctx.createGain();
-    g.gain.value = 0.07;
-    osc.connect(filter).connect(g).connect(this.master!);
-    osc.start();
-    lfo.start();
-    this.ambientNodes = [osc, lfo, g];
-  }
-
   ambientStop(): void {
     if (this.ambientTimer !== null) {
       clearInterval(this.ambientTimer);
       this.ambientTimer = null;
     }
-    for (const node of this.ambientNodes) {
-      if (node instanceof OscillatorNode) node.stop();
-      node.disconnect();
-    }
-    this.ambientNodes = [];
   }
 
   // ---------- BGM ----------

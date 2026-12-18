@@ -5,14 +5,9 @@ import { loadState, saveState } from './core/storage';
 import { AudioEngine } from './core/audio';
 import type { RaceController, ThemeModule } from './themes/types';
 import { keibaTheme } from './themes/keiba';
-import { carTheme } from './themes/car';
-import { duckTheme } from './themes/duck';
-import { marathonTheme } from './themes/marathon';
-import { golfTheme } from './themes/golf';
-import { rouletteTheme } from './themes/roulette';
 import { Narrator } from './core/narration';
 
-const THEMES: ThemeModule[] = [keibaTheme, carTheme, duckTheme, marathonTheme, golfTheme, rouletteTheme];
+const theme: ThemeModule = keibaTheme;
 
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
@@ -23,7 +18,6 @@ const screens = {
 const rosterInput = $<HTMLTextAreaElement>('#roster-input');
 const rosterCount = $('#roster-count');
 const rosterWarning = $('#roster-warning');
-const themeList = $('#theme-list');
 const btnStart = $<HTMLButtonElement>('#btn-start');
 const telopEl = $('#telop');
 const raceCanvas = $<HTMLCanvasElement>('#race-canvas');
@@ -33,7 +27,6 @@ const confettiCanvas = $<HTMLCanvasElement>('#confetti-canvas');
 
 const audio = new AudioEngine();
 const narrator = new Narrator();
-let selectedThemeId = 'keiba';
 let currentNames: string[] = [];
 let currentWinner = -1;
 let controller: RaceController | null = null;
@@ -41,40 +34,16 @@ let confettiRaf = 0;
 
 // ---------- セットアップ画面 ----------
 
-function selectedTheme(): ThemeModule {
-  return THEMES.find((t) => t.id === selectedThemeId) ?? THEMES[0];
-}
-
-function renderThemeCards(): void {
-  themeList.innerHTML = '';
-  for (const t of THEMES) {
-    const card = document.createElement('div');
-    card.className =
-      'theme-card' + (t.id === selectedThemeId ? ' selected' : '') + (t.available ? '' : ' disabled');
-    card.innerHTML = `<span class="theme-icon">${t.icon}</span>${t.name}` +
-      (t.available ? '' : '<span class="coming-soon">準備中</span>');
-    if (t.available) {
-      card.addEventListener('click', () => {
-        selectedThemeId = t.id;
-        saveState({ themeId: t.id });
-        renderThemeCards();
-        validate();
-      });
-    }
-    themeList.appendChild(card);
-  }
-}
-
 function validate(): void {
   const { names, duplicates } = parseRoster(rosterInput.value);
   rosterCount.textContent = `${names.length}名`;
-  const max = selectedTheme().maxLanes;
+  const max = theme.maxLanes;
   let warning = '';
   if (duplicates.length > 0) {
     warning = `⚠️ 同じ名前が複数あります: ${duplicates.join('、')}(別人の場合は番号などを付けてください)`;
   }
   if (names.length > max) {
-    warning = `⚠️ ${selectedTheme().name}は最大${max}名までです(現在${names.length}名)。組分け機能は今後対応予定です`;
+    warning = `⚠️ 最大${max}名までです(現在${names.length}名)。組分け機能は今後対応予定です`;
   }
   rosterWarning.textContent = warning;
   rosterWarning.classList.toggle('hidden', warning === '');
@@ -99,15 +68,15 @@ function startRace(names: string[]): void {
     names,
     currentWinner,
     getDuration(),
-    selectedTheme().flavor,
-    selectedTheme().cornerAt,
+    theme.flavor,
+    theme.cornerAt,
   );
 
   screens.setup.classList.remove('active');
   screens.race.classList.add('active');
   resultOverlay.classList.add('hidden');
 
-  controller = selectedTheme().run({
+  controller = theme.run({
     canvas: raceCanvas,
     names,
     script,
@@ -283,7 +252,6 @@ $('#duration-list').addEventListener('change', () => saveState({ duration: getDu
 
 const saved = loadState();
 rosterInput.value = saved.rosterText;
-selectedThemeId = THEMES.find((t) => t.id === saved.themeId && t.available)?.id ?? 'keiba';
 volumeSlider.value = String(saved.volume);
 audio.setVolume(saved.volume / 100);
 narrator.setVolume(saved.volume / 100);
@@ -298,5 +266,4 @@ telopToggle.checked = saved.telop;
 const durRadio = document.querySelector<HTMLInputElement>(`input[name="duration"][value="${saved.duration}"]`);
 if (durRadio) durRadio.checked = true;
 
-renderThemeCards();
 validate();

@@ -1,5 +1,5 @@
 import type { RaceContext, RaceController, ThemeModule } from '../types';
-import { buildCrowdStrip, renderPattern, drawEntryList, VW, VH } from '../sideRace';
+import { buildCrowdStrip, renderPattern, drawEntryList, VW, VH } from '../canvasHelpers';
 import { SILKS_COLORS } from '../palette';
 import { HORSE_FRAME_A, HORSE_FRAME_B } from './sprites';
 

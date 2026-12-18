@@ -2,7 +2,6 @@ const KEY = 'live-race:state:v1';
 
 export interface SavedState {
   rosterText: string;
-  themeId: string;
   duration: number;
   volume: number;
   muted: boolean;
@@ -12,7 +11,6 @@ export interface SavedState {
 
 const DEFAULTS: SavedState = {
   rosterText: '',
-  themeId: 'keiba',
   duration: 45,
   volume: 70,
   muted: false,
